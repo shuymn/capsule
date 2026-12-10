@@ -30,3 +30,6 @@ mise.local.toml
 !**/__fuzz__/*/corpus/
 **/__fuzz__/*/corpus/*
 !**/__fuzz__/*/corpus/seed-*
+
+# Exact versions live in mise.toml; a lockfile would make Renovate bumps fail --locked installs (docs/tooling.md).
+mise.lock
