@@ -9,7 +9,7 @@ on:
       - main
 
 env:
-  CI_MISE_VERSION: 2026.12.4
+  CI_MISE_VERSION: 2026.12.5
 
 jobs:
   lint:
