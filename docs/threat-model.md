@@ -19,7 +19,7 @@ All observed bytes (`cwd`, Git branch/OID, `env`, `file`, `command`, and config 
 
 ## Why PGID termination precedes `waitpid`
 
-Each direct child starts in a dedicated process group (`POSIX_SPAWN_SETPGROUP`, `pgroup = 0`) with close-on-exec parent pipes and `/dev/null` on stdin/stderr.
+Each direct child is placed into a dedicated process group (`setpgid` in both child and parent to close the post-`fork` scheduling window) with close-on-exec parent pipes and `/dev/null` on stdin/stderr.
 
 A child command (such as a shell wrapper or Git helper) can fork a grandchild that inherits stdout and outlives the group leader. In [os.rs](../crates/cli/src/os.rs), Capsule **must keep the direct child unreaped until after signalling `-pid` (`SIGTERM` / `SIGKILL`)**: as long as the leader remains a zombie (or running), the kernel cannot recycle its PID/PGID to an unrelated process. Reaping the leader first would open a PID-reuse race on `-pid`, while reaping without signalling `-pid` would leak background descendants. Processes that explicitly detach into a new session/PGID or survive `SIGKILL` of the worker itself are out of scope.
 
