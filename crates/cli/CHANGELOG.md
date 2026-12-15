@@ -7,6 +7,172 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0](https://github.com/shuymn/capsule/compare/v1.2.0...v1.3.0) - 2026-12-15
+
+### Other
+
+- *(deps)* update dependency jdx/mise to v2026.12.7 (#428)
+- *(deps)* update dependency jdx/mise to v2026.12.7
+- *(bench)* update prompt latency results from CI
+- *(cli)* rebuild prompt worker as a single-threaded binary
+- *(deps)* update taiki-e/install-action action to v2.91.0 (#426)
+- *(deps)* update taiki-e/install-action action to v2.91.0
+- *(deps)* update taiki-e/install-action action to v2.90.19 (#425)
+- *(deps)* update taiki-e/install-action action to v2.90.19
+- *(deps)* update rust crate serde to v1.0.230 (#422)
+- *(deps)* update rust crate serde to v1.0.230
+- *(deps)* update rust crate unicode-segmentation to v1.14.0 (#424)
+- *(deps)* update rust crate unicode-segmentation to v1.14.0
+- *(deps)* update taiki-e/install-action action to v2.90.18 (#423)
+- *(deps)* update taiki-e/install-action action to v2.90.18
+- *(deps)* update dependency jdx/mise to v2026.12.6 (#421)
+- *(deps)* update dependency jdx/mise to v2026.12.6
+- *(deps)* update shuymn/github-actions digest to 525135f
+- *(deps)* update rust crate serde_json to v1.0.157 (#419)
+- *(deps)* update rust crate serde_json to v1.0.157
+- *(deps)* update jdx/mise-action action to v5.6.0 (#420)
+- *(deps)* update jdx/mise-action action to v5.6.0
+- *(deps)* update dependency lefthook to v2.3.2 (#417)
+- *(deps)* update dependency lefthook to v2.3.2
+- *(deps)* update dependency jdx/mise to v2026.12.5 (#416)
+- *(deps)* update dependency jdx/mise to v2026.12.5
+- *(deps)* update taiki-e/install-action action to v2.90.16 (#412)
+- *(deps)* update taiki-e/install-action action to v2.90.16
+- *(renovate)* enable the mise manager explicitly
+- update cachix actions to v32.1.0 and v18
+- ignore mise.lock
+- *(deps)* update dependency jdx/mise to v2026.12.4 (#411)
+- *(deps)* update dependency jdx/mise to v2026.12.4
+- *(deps)* update taiki-e/install-action action to v2.90.15 (#410)
+- *(deps)* update taiki-e/install-action action to v2.90.15
+- *(deps)* update taiki-e/install-action action to v2.90.14 (#408)
+- *(deps)* update taiki-e/install-action action to v2.90.14
+- *(deps)* update dependency lefthook to v2.3.1 (#409)
+- *(deps)* update dependency lefthook to v2.3.1
+- *(deps)* update dependency jdx/mise to v2026.12.3 (#407)
+- *(deps)* update dependency jdx/mise to v2026.12.3
+- *(deps)* update taiki-e/install-action action to v2.90.13 (#405)
+- *(deps)* update taiki-e/install-action action to v2.90.13
+- *(deps)* update rust crate anstyle to v1.0.15 (#404)
+- *(deps)* update rust crate anstyle to v1.0.15
+- *(deps)* update dependency jdx/mise to v2026.12.2 (#403)
+- *(deps)* update dependency jdx/mise to v2026.12.2
+- *(deps)* update jdx/mise-action action to v5.5.0 (#401)
+- *(deps)* update jdx/mise-action action to v5.5.0
+- *(deps)* update dependency jdx/mise to v2026.12.1 (#402)
+- *(deps)* update dependency jdx/mise to v2026.12.1
+- *(deps)* update taiki-e/install-action action to v2.90.12
+- *(deps)* update shuymn/github-actions digest to 1ff6266
+- *(deps)* update shuymn/github-actions digest to afb8a27
+- *(deps)* update dependency jdx/mise to v2026.12.0 (#397)
+- *(deps)* update dependency jdx/mise to v2026.12.0
+- *(deps)* update dependency jdx/mise to v2026.11.16 (#396)
+- *(deps)* update dependency jdx/mise to v2026.11.16
+- *(deps)* update dependency jdx/mise to v2026.11.15 (#395)
+- *(deps)* update dependency jdx/mise to v2026.11.15
+- *(deps)* update jdx/mise-action action to v5.4.0 (#394)
+- *(deps)* update jdx/mise-action action to v5.4.0
+- *(deps)* update shuymn/github-actions digest to a1beaf3
+- *(deps)* update taiki-e/install-action action to v2.90.11 (#393)
+- *(deps)* update taiki-e/install-action action to v2.90.11
+- *(deps)* update shuymn/github-actions digest to e879e36
+- *(deps)* update dependency lefthook to v2.2.4 (#391)
+- *(deps)* update dependency lefthook to v2.2.4
+- *(deps)* update taiki-e/install-action action to v2.90.10 (#390)
+- *(deps)* update taiki-e/install-action action to v2.90.10
+- *(deps)* update rust crate toml to v1.2.3 (#388)
+- *(deps)* update rust crate toml to v1.2.3
+- *(deps)* update rust crate clap to v4.6.10 (#387)
+- *(deps)* update rust crate clap to v4.6.10
+- *(deps)* update dependency lefthook to v2.2.3 (#386)
+- *(deps)* update dependency lefthook to v2.2.3
+- *(deps)* update dependency jdx/mise to v2026.11.14 (#385)
+- *(deps)* update dependency jdx/mise to v2026.11.14
+- *(deps)* update shuymn/github-actions digest to dd977e4
+- *(deps)* update dependency jdx/mise to v2026.11.13 (#384)
+- *(deps)* update dependency jdx/mise to v2026.11.13
+- *(deps)* update rust crate anyhow to v1.0.105 (#382)
+- *(deps)* update rust crate anyhow to v1.0.105
+- *(deps)* update shuymn/github-actions digest to f0ce905
+- *(deps)* update jdx/mise-action action to v5.3.0 (#381)
+- *(deps)* update jdx/mise-action action to v5.3.0
+- *(deps)* update taiki-e/install-action action to v2.90.8 (#380)
+- *(deps)* update taiki-e/install-action action to v2.90.8
+- *(deps)* update rust crate toml to v1.2.2 (#379)
+- *(deps)* update rust crate toml to v1.2.2
+- *(deps)* update dependency jdx/mise to v2026.11.12 (#378)
+- *(deps)* update dependency jdx/mise to v2026.11.12
+- *(deps)* update shuymn/github-actions digest to c37ba43
+- *(deps)* update dependency jdx/mise to v2026.11.11 (#375)
+- *(deps)* update dependency jdx/mise to v2026.11.11
+- *(deps)* update shuymn/github-actions digest to e25b510
+- *(deps)* update rust crate clap to v4.6.9 (#373)
+- *(deps)* update rust crate clap to v4.6.9
+- *(deps)* update actions/create-github-app-token action to v3.4.0 (#372)
+- *(deps)* update actions/create-github-app-token action to v3.4.0
+- *(deps)* update taiki-e/install-action action to v2.90.6 (#371)
+- *(deps)* update taiki-e/install-action action to v2.90.6
+- *(deps)* update dependency jdx/mise to v2026.11.10 (#369)
+- *(deps)* update dependency jdx/mise to v2026.11.10
+- *(deps)* update jdx/mise-action action to v5.2.10 (#370)
+- *(deps)* update jdx/mise-action action to v5.2.10
+- *(deps)* update rust crate clap to v4.6.8 (#367)
+- *(deps)* update rust crate clap to v4.6.8
+- *(deps)* update dependency jdx/mise to v2026.11.9 (#366)
+- *(deps)* update dependency jdx/mise to v2026.11.9
+- *(deps)* update jdx/mise-action action to v5.2.9 (#365)
+- *(deps)* update jdx/mise-action action to v5.2.9
+- *(deps)* update taiki-e/install-action action to v2.90.5 (#364)
+- *(deps)* update taiki-e/install-action action to v2.90.5
+- *(deps)* update taiki-e/install-action action to v2.90.4 (#363)
+- *(deps)* update taiki-e/install-action action to v2.90.4
+- *(deps)* update dependency jdx/mise to v2026.11.8 (#362)
+- *(deps)* update dependency jdx/mise to v2026.11.8
+- *(deps)* update jdx/mise-action action to v5.2.8 (#361)
+- *(deps)* update jdx/mise-action action to v5.2.8
+- *(deps)* update docker/dockerfile docker tag to v1.29 (#360)
+- *(deps)* update docker/dockerfile docker tag to v1.29
+- *(deps)* update dependency jdx/mise to v2026.11.7 (#359)
+- *(deps)* update dependency jdx/mise to v2026.11.7
+- *(deps)* update cachix/install-nix-action action to v31.11.5 (#358)
+- *(deps)* update cachix/install-nix-action action to v31.11.5
+- *(deps)* update cachix/install-nix-action action to v31.11.4 (#357)
+- *(deps)* update cachix/install-nix-action action to v31.11.4
+- *(deps)* update dependency jdx/mise to v2026.11.6 (#356)
+- *(deps)* update dependency jdx/mise to v2026.11.6
+- *(deps)* update dependency jdx/mise to v2026.11.5 (#355)
+- *(deps)* update dependency jdx/mise to v2026.11.5
+- *(deps)* update taiki-e/install-action action to v2.90.3 (#354)
+- *(deps)* update taiki-e/install-action action to v2.90.3
+- *(deps)* update dependency jdx/mise to v2026.11.4 (#353)
+- *(deps)* update dependency jdx/mise to v2026.11.4
+- *(deps)* update jdx/mise-action action to v5.2.7 (#350)
+- *(deps)* update jdx/mise-action action to v5.2.7
+- *(deps)* update taiki-e/install-action action to v2.90.2 (#352)
+- *(deps)* update taiki-e/install-action action to v2.90.2
+- *(deps)* update rust crate toml to v1.2.1 (#351)
+- *(deps)* update rust crate toml to v1.2.1
+- *(deps)* update dependency jdx/mise to v2026.11.3 (#349)
+- *(deps)* update dependency jdx/mise to v2026.11.3
+- *(deps)* update dependency jdx/mise to v2026.11.2 (#348)
+- *(deps)* update dependency jdx/mise to v2026.11.2
+- *(deps)* update taiki-e/install-action action to v2.90.1 (#347)
+- *(deps)* update taiki-e/install-action action to v2.90.1
+- *(deps)* update dependency jdx/mise to v2026.11.1 (#346)
+- *(deps)* update dependency jdx/mise to v2026.11.1
+- *(deps)* update rust crate toml to v1.2.0 (#345)
+- *(deps)* update rust crate toml to v1.2.0
+- *(deps)* update dependency jdx/mise to v2026.11.0 (#343)
+- *(deps)* update dependency jdx/mise to v2026.11.0
+- *(deps)* update taiki-e/install-action action to v2.90.0 (#344)
+- *(deps)* update taiki-e/install-action action to v2.90.0
+- *(deps)* update actions-rust-lang/setup-rust-toolchain action to v2.0.1 (#341)
+- *(deps)* update actions-rust-lang/setup-rust-toolchain action to v2.0.1
+- *(deps)* update taiki-e/install-action action to v2.89.1 (#340)
+- *(deps)* update taiki-e/install-action action to v2.89.1
+- *(deps)* update taiki-e/install-action action to v2.89.0 (#339)
+- *(deps)* update taiki-e/install-action action to v2.89.0
+
 ## [1.2.0](https://github.com/shuymn/capsule/compare/v1.1.1...v1.2.0) - 2026-11-03
 
 ### Added
