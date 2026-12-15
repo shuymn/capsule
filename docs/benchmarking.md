@@ -12,7 +12,7 @@
 ## Recording and updating published results
 
 - Publish numbers **only** from the [Prompt latency](../.github/workflows/bench.yml) workflow on GitHub-hosted runners (`ubuntu-latest` and `macos-latest`); use local `mise run bench:latency` runs for development checks only. Keep `STARSHIP_VERSION` and per-platform SHA-256 checksums in `bench.yml` updated together.
-- Save the workflow artifacts under [benchmarks/](benchmarks/) with the GitHub Actions run URL, p50/p90, sample count, workload file counts, extra export count, OS/kernel, CPU model and vCPU count, and `zsh`, `git`, `capsule`, and `starship` versions (current published run: [2026-10-17-v1.1.1.md](benchmarks/2026-10-17-v1.1.1.md)).
+- Save the workflow artifacts under [benchmarks/](benchmarks/) with the GitHub Actions run URL, p50/p90, sample count, workload file counts, extra export count, OS/kernel, CPU model and vCPU count, and `zsh`, `git`, `capsule`, and `starship` versions (current published run: [2026-12-15-91a80b5.md](benchmarks/2026-12-15-91a80b5.md)).
 - Regenerate the README chart from that run's Linux and macOS JSON artifacts:
 
 ```sh

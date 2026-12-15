@@ -20,17 +20,17 @@ An asynchronous zsh prompt for macOS and Linux, written in Rust. Each interactiv
 Empty Enter in a dirty 50,000-file Git repository (200 modified, 200 untracked, 100 extra exported variables) immediately after switching branches outside the shell. Both tools use default settings; values show p50 / p90 across 50 interleaved samples on GitHub-hosted runners.
 
 <p align="center">
-  <img src="assets/benchmarks/prompt-latency.svg" alt="Bar chart of prompt latency on Linux and macOS runners: input blocked is about 1.5 ms for capsule versus 74 to 126 ms for starship; the fresh branch appears sooner with capsule as well.">
+  <img src="assets/benchmarks/prompt-latency.svg" alt="Bar chart of prompt latency on Linux and macOS GitHub-hosted runners: capsule unblocks input in 1.2–2.5 ms and shows the switched branch in 1.5–3.4 ms, versus 70–217 ms for starship.">
 </p>
 
 | Runner | Tool | Input blocked (p50 / p90) | Fresh branch shown (p50 / p90) |
 |---|---|---|---|
-| ubuntu-latest (AMD EPYC, 4 vCPU) | capsule 1.1.1 | 1.4 / 1.4 ms | 53 / 58 ms |
-| | starship 1.26.0 | 73 / 79 ms | 73 / 79 ms |
-| macos-latest (Apple M1 VM, 3 vCPU) | capsule 1.1.1 | 1.7 / 2.4 ms | 82 / 111 ms |
-| | starship 1.26.0 | 126 / 247 ms | 126 / 247 ms |
+| ubuntu-latest (Intel Xeon 6973P-C, 4 vCPU) | capsule (`91a80b5`) | 1.2 / 1.4 ms | 1.5 / 1.7 ms |
+| | starship 1.26.0 | 70.1 / 78.0 ms | 70.0 / 77.9 ms |
+| macos-latest (Apple M1 VM, 3 vCPU) | capsule (`91a80b5`) | 2.5 / 5.7 ms | 3.4 / 6.1 ms |
+| | starship 1.26.0 | 216.8 / 320.2 ms | 216.7 / 320.2 ms |
 
-*Input blocked* is the time until ZLE accepts keystrokes again (a plain zsh prompt takes 0.4 ms). *Fresh branch shown* is the time until the new branch appears on screen. Numbers compare tools within the same CI run; see [full results](docs/benchmarks/2026-10-17-v1.1.1.md) and [methodology](docs/benchmarking.md).
+*Input blocked* is the time until ZLE accepts keystrokes again (a plain zsh prompt takes 0.4–0.8 ms). *Fresh branch shown* is the time until the new branch appears on screen; Capsule reads `.git/HEAD` before `git status` finishes (`git status` alone takes 35.2 ms on Linux and 180.1 ms on macOS in this run). Numbers compare tools within the same CI run; see [full results](docs/benchmarks/2026-12-15-91a80b5.md) and [methodology](docs/benchmarking.md).
 
 ## Layout
 

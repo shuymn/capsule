@@ -20,17 +20,17 @@ macOS と Linux で動作する Rust 製の非同期 zsh プロンプトです�
 追跡ファイル 50,000・変更 200・未追跡 200・追加 export 変数 100 個の Git リポジトリで、外部からブランチを切り替えた直後に空行で Enter を押した際のレイテンシです。両ツールとも既定設定で、GitHub-hosted runner 上で交互に 50 回計測した p50 / p90 を示します。
 
 <p align="center">
-  <img src="assets/benchmarks/prompt-latency.svg" alt="Linux と macOS の runner でのプロンプト遅延の棒グラフ。入力が止まる時間は capsule が約 1.5 ms、starship が 74〜126 ms。新しいブランチの表示も capsule の方が早い。">
+  <img src="assets/benchmarks/prompt-latency.svg" alt="Linux と macOS の GitHub-hosted runner でのプロンプト遅延チャート。capsule は入力再開まで 1.2〜2.5 ms、新ブランチ表示まで 1.5〜3.4 ms、starship は 70〜217 ms。">
 </p>
 
 | Runner | ツール | 入力再開まで (p50 / p90) | 新ブランチ表示まで (p50 / p90) |
 |---|---|---|---|
-| ubuntu-latest（AMD EPYC、4 vCPU） | capsule 1.1.1 | 1.4 / 1.4 ms | 53 / 58 ms |
-| | starship 1.26.0 | 73 / 79 ms | 73 / 79 ms |
-| macos-latest（Apple M1 VM、3 vCPU） | capsule 1.1.1 | 1.7 / 2.4 ms | 82 / 111 ms |
-| | starship 1.26.0 | 126 / 247 ms | 126 / 247 ms |
+| ubuntu-latest（Intel Xeon 6973P-C、4 vCPU） | capsule (`91a80b5`) | 1.2 / 1.4 ms | 1.5 / 1.7 ms |
+| | starship 1.26.0 | 70.1 / 78.0 ms | 70.0 / 77.9 ms |
+| macos-latest（Apple M1 VM、3 vCPU） | capsule (`91a80b5`) | 2.5 / 5.7 ms | 3.4 / 6.1 ms |
+| | starship 1.26.0 | 216.8 / 320.2 ms | 216.7 / 320.2 ms |
 
-「入力再開まで」は ZLE が再びキー入力を受け付けるまでの時間（素の zsh プロンプトは 0.4 ms）、「新ブランチ表示まで」は切り替わったブランチ名が画面に出るまでの時間です。同一 CI 実行内での相対比較であり、詳細は[全計測データ](docs/benchmarks/2026-10-17-v1.1.1.md)と[計測方法](docs/benchmarking.md)を参照してください。
+「入力再開まで」は ZLE が再びキー入力を受け付けるまでの時間（素の zsh プロンプトは 0.4〜0.8 ms）、「新ブランチ表示まで」は切り替わったブランチ名が画面に出るまでの時間です。Capsule は `git status`（この実行では単体で Linux 35.2 ms / macOS 180.1 ms）の完了を待たずに `.git/HEAD` からブランチ名を先に描画します。同一 CI 実行内での相対比較であり、詳細は[全計測データ](docs/benchmarks/2026-12-15-91a80b5.md)と[計測方法](docs/benchmarking.md)を参照してください。
 
 ## レイアウト
 
