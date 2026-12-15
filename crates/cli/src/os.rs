@@ -16,15 +16,15 @@ use std::{
 
 pub struct Strings {
     data: Vec<CString>,
-    ptrs: Vec<*mut c_char>,
+    ptrs: Vec<*const c_char>,
 }
 
 impl Strings {
     pub fn new(data: Vec<CString>) -> Self {
         let ptrs = data
             .iter()
-            .map(|c| c.as_ptr().cast_mut())
-            .chain([ptr::null_mut()])
+            .map(|c| c.as_ptr())
+            .chain([ptr::null()])
             .collect();
         Self { data, ptrs }
     }
@@ -60,69 +60,47 @@ pub fn nonblock_stdio() -> io::Result<()> {
     nonblock(io::stdout())
 }
 
-fn check(code: i32) -> io::Result<()> {
-    if code == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::from_raw_os_error(code))
-    }
-}
-
 fn spawn(s: &Snapshot, path: &Path, argv: &Strings, out: i32) -> io::Result<Pid> {
     let exe = CString::new(path.as_os_str().as_bytes())?;
-    // SAFETY: argv and envp keep their NUL-terminated strings and pointer arrays live
-    // through posix_spawn. Destroy each attribute or action list only after successful init.
+    // SAFETY: capsule is single-threaded; between fork and execve/_exit the child invokes
+    // only async-signal-safe POSIX functions against prebuilt CStrings and pointer arrays.
     unsafe {
         use libc::*;
-        let mut attr = std::mem::zeroed();
-        let mut actions = std::mem::zeroed();
-        check(posix_spawnattr_init(&mut attr))?;
-        let result = (|| {
-            check(posix_spawn_file_actions_init(&mut actions))?;
-            let result = (|| {
-                let mut defaults = std::mem::zeroed();
-                let mut mask = std::mem::zeroed();
-                sigemptyset(&mut mask);
-                sigemptyset(&mut defaults);
-                for sig in [SIGTERM, SIGHUP, SIGPIPE] {
-                    sigaddset(&mut defaults, sig);
+        let pid = fork();
+        if pid < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if pid == 0 {
+            let mut mask = std::mem::zeroed();
+            if setpgid(0, 0) == 0
+                && chdir(s.dir.as_ptr()) == 0
+                && sigemptyset(&mut mask) == 0
+                && sigprocmask(SIG_SETMASK, &mask, ptr::null_mut()) == 0
+                && [SIGTERM, SIGHUP, SIGPIPE]
+                    .into_iter()
+                    .all(|sig| signal(sig, SIG_DFL) != SIG_ERR)
+            {
+                let null = open(c"/dev/null".as_ptr(), O_RDWR);
+                if null >= 0 && dup2(null, 0) >= 0 && dup2(null, 2) >= 0 && dup2(out, 1) >= 0 {
+                    if null > 2 {
+                        close(null);
+                    }
+                    execve(exe.as_ptr(), argv.ptrs.as_ptr(), s.envp.ptrs.as_ptr());
                 }
-                check(posix_spawnattr_setsigdefault(&mut attr, &defaults))?;
-                check(posix_spawnattr_setsigmask(&mut attr, &mask))?;
-                check(posix_spawnattr_setpgroup(&mut attr, 0))?;
-                check(posix_spawnattr_setflags(
-                    &mut attr,
-                    (POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK) as _,
-                ))?;
-                check(posix_spawn_file_actions_addchdir_np(
-                    &mut actions,
-                    s.dir.as_ptr(),
-                ))?;
-                check(posix_spawn_file_actions_addopen(
-                    &mut actions,
-                    0,
-                    c"/dev/null".as_ptr(),
-                    O_RDWR,
-                    0,
-                ))?;
-                check(posix_spawn_file_actions_adddup2(&mut actions, 0, 2))?;
-                check(posix_spawn_file_actions_adddup2(&mut actions, out, 1))?;
-                let mut pid = 0;
-                check(posix_spawn(
-                    &mut pid,
-                    exe.as_ptr(),
-                    &actions,
-                    &attr,
-                    argv.ptrs.as_ptr(),
-                    s.envp.ptrs.as_ptr(),
-                ))?;
-                Pid::from_raw(pid).ok_or_else(|| io::ErrorKind::InvalidData.into())
-            })();
-            posix_spawn_file_actions_destroy(&mut actions);
-            result
-        })();
-        posix_spawnattr_destroy(&mut attr);
-        result
+            }
+            _exit(127);
+        }
+        if setpgid(pid, pid) < 0 {
+            let err = io::Error::last_os_error();
+            if !matches!(err.raw_os_error(), Some(EACCES | ESRCH)) {
+                let _ = kill(pid, SIGKILL);
+                while waitpid(pid, ptr::null_mut(), 0) < 0
+                    && io::Error::last_os_error().raw_os_error() == Some(EINTR)
+                {}
+                return Err(err);
+            }
+        }
+        Pid::from_raw(pid).ok_or_else(|| io::ErrorKind::InvalidData.into())
     }
 }
 
