@@ -1,26 +1,27 @@
-<!-- Maintenance: Update when tasks, hooks, or project scope changes. -->
-<!-- Audience: All docs under docs/ and this file are written for coding agents (LLMs), not humans. Use direct instructions, not tutorials or explanations of concepts the agent already knows. Apply this rule when creating or updating any documentation. -->
+# Capsule
 
-## Build, Test, and Development Commands
+Write this file and technical documents under [docs/](docs/) as direct instructions for coding agents. Keep [README.md](README.md), [README.ja.md](README.ja.md), and [migration.md](docs/migration.md) for people installing, upgrading, and configuring Capsule. State only design intent, non-obvious invariants, and operational contracts—do not restate constants, struct fields, or control flow obvious from source code.
 
-- Use mise tasks ([mise.toml](mise.toml)) as the default interface; mise also pins lefthook and uv
-- `mise run build` / `mise run test` / `mise run lint` / `mise run fmt` / `mise run check` — primary workflow; `mise run check` runs formatting check, Clippy, tests, `cargo doc`, and build; `mise run check:fast` skips tests and docs (see [docs/tooling.md](docs/tooling.md))
-- `mise run release:check` validates a checked-out release candidate without side effects; `mise run release:test` exercises the release contract (see [docs/releasing.md](docs/releasing.md))
-- Rust-native equivalents work without mise: `cargo build`, `cargo test`, `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` (same as `mise run lint`; see [docs/tooling.md](docs/tooling.md) for Clippy policy details)
-- Prefer `cargo add` / editing `Cargo.toml` for dependencies; run `cargo build` or `mise run build` after manifest changes
-- `unsafe_code` is **forbidden** and `unwrap`/`expect`/`panic!`/`todo!`/`unimplemented!`/`dbg!` are **denied** via `Cargo.toml` `[lints]` — applies to all code including tests
+## Negative Space
 
-## Git Conventions
+- Keep one private binary crate (`crates/cli`, no `lib.rs`) and one single-threaded `&mut Worker` per interactive zsh. Do not add threads, async runtimes, shared locks, daemons, or cross-shell caches.
+- Trust the same-UID parent shell pipe, selected binary, and `config.toml`. Keep hung filesystems (uninterruptible D-state I/O) out of scope. Focus runtime hardening on untrusted-`cwd` lookup isolation, G1 literal display/width, and process-group (PGID) cleanup.
+- Use `assert!` / `expect("...")` for internal invariants; use `Result` or `Option` for external OS, wire, configuration, and child failures. Confine `unsafe` to [os.rs](crates/cli/src/os.rs).
+- Express tool-specific prompt items through schema-v2 `[[module]]` configuration. Do not add unrequested configuration keys, command caches, built-in tool modules, or shells other than zsh.
+- Keep runtime dependencies and source line budgets within [budget.rs](crates/cli/tests/budget.rs) and single-threaded bans in [clippy.toml](clippy.toml).
 
-- When asked to commit without a specific format, follow Conventional Commits: `<type>(<scope>): <imperative summary>`
-- Never use `--no-verify` when committing or pushing; fix the underlying hook failure instead
+## Where to read before editing
 
-## Documentation Scope
+- Rust or zsh implementation: [coding.md](docs/coding.md), [architecture.md](docs/architecture.md), [threat-model.md](docs/threat-model.md). Write the named test or PTY scenario first and cite it in the relevant `Spec:` clause.
+- Configuration semantics: [extending.md](docs/extending.md).
+- Tests and PTY contracts: [testing.md](docs/testing.md).
+- Build, lints, Docker, and Nix: [tooling.md](docs/tooling.md).
+- Benchmarks: [benchmarking.md](docs/benchmarking.md).
+- Releases: [releasing.md](docs/releasing.md).
+- Code review: [review.md](docs/review.md). Consult [ADRs](docs/adr/) only for historical rationale.
 
-<!-- Keep this file limited to always-on repository rules. -->
-- Read `docs/coding.md` before writing or modifying any Rust code.
-- Read `docs/testing.md` before writing or modifying tests.
-- Read `docs/tooling.md` when working with build, CI, hooks, or adding tools.
-- Read `docs/review.md` when performing code review.
-- Read `docs/adr/` only when historical rationale matters.
-- Add or change a Behavioral contract clause in `docs/architecture.md` property first: write the named property (or, for process/shell behavior, the contract or PTY test), then cite it in the clause's `Spec:`.
+## Workflow
+
+Run `mise run fmt` and `mise run verify` (neither installs git hooks). Run `mise run build` after manifest edits. Run `mise run test:pty` on macOS and `mise run docker:linux:check` (or equivalent container check) when touching shell hooks, pipe framing, filesystem lookup, or process lifecycle.
+
+Commit with `<type>(<scope>): <imperative summary>` when asked. Never pass `--no-verify`; fix failing hooks instead.

@@ -1,31 +1,16 @@
-# Coding conventions
+# Rust and zsh implementation rules
 
-Read before modifying Rust. Use [architecture.md](architecture.md) for runtime contracts, [testing.md](testing.md) for tests, and [tooling.md](tooling.md) for formatting and lint policy.
+Read [architecture.md](architecture.md) and [threat-model.md](threat-model.md) before modifying runtime behavior.
 
-## Ownership and APIs
+## Single-threaded state and raw OS bytes
 
-- Accept borrowed slices/references unless the callee stores or moves the value. Add `AsRef` or `Into` only for actual caller needs.
-- Keep ownership and lifetimes simple; use returned values, indices, or ranges instead of self-references and borrow-checker-driven cloning. Use `Cow` when ownership varies; cheap `Arc` clones are appropriate for shared ownership.
-- Default to private; use `pub(crate)` for internal helpers and expose only intentional public APIs. Avoid catch-all utility modules and glob imports outside tests.
-- Prefer concrete types and generics when types are known. Use trait objects for heterogeneous runtime values, not solely for dependency injection.
-- Represent domain states with enums/newtypes and absence/failure with `Option`/`Result`. Use builders or typestate only where construction/state constraints require them.
-- Follow Rust naming and conversion traits (`as_`, `to_`, `into_`, `From`, `TryFrom`); omit `get_` on getters. Derive standard traits where meaningful and use `strum` for enum conversions.
+- **One mutable `Worker`, one OS readiness loop.** Drive stdin frames, queued stdout, child stdout pipes, signals, and deadlines together on `&mut Worker` (`kqueue` on macOS; `poll` + `signalfd` on Linux). [clippy.toml](../clippy.toml) bans threads, mutexes, atomics, channels, and `std::process::Command` in production code—do not work around those bans.
+- **Keep OS bytes lossless until display.** `cwd`, exported variable values, and `PATH` directories may contain non-UTF-8 bytes on Unix. Carry them as raw bytes / `OsStr` / `CString` through wire decoding, snapshot identity checks, `PATH` splitting, and `posix_spawn`; apply `from_utf8_lossy` only when extracting display text.
+- **Whole-plan validation and per-generation reset.** Parse and validate a `config.toml` edit completely before replacing the active `Plan`. Deduplicate identical `argv` operations within a single generation, never across generations.
 
-## Errors and documentation
+## Invariants, errors, and `unsafe`
 
-- Use structured `thiserror` enums in libraries and `anyhow` with actionable context at application boundaries. Preserve causes with `source`/`from`; propagate with `?` and report errors at their owner boundary.
-- Write concise lowercase error messages without trailing punctuation. Add an alias for repeated verbose error types.
-- Follow the workspace's denied panic/unwrap/expect/unsafe lints. Document any justified lint expectation with the matching lint name; panics must represent programmer invariants.
-- Document public items with `///` and crates with `//!`. Include relevant error, panic, cancellation, and runtime contracts; use intra-doc links and executable examples where useful.
-
-## Resources and concurrency
-
-- Define every resource limit (size, count, concurrency, deadline) in [limits.rs](../crates/core/src/limits.rs) and add its row to the [threat-model](threat-model.md#6-current-resource-limits) table; do not inline limit literals.
-- Keep filesystem/blocking work off the async runtime and retain bounded capacity until that work actually finishes. Use the shared Runner for acquisition.
-- Own spawned tasks and their shutdown through structured concurrency. Document non-obvious cancellation and channel protocols.
-- Use channels for message passing and explicit ownership for shared state. Keep cleanup effective on errors and dropped futures.
-- Reuse allocations and borrow parsed data where straightforward. Choose readable loops or iterators; use `usize` for indices. Make performance changes from measurements under [benchmarking.md](benchmarking.md).
-
-## Libraries
-
-Use established crates for their existing roles: `serde` and format crates for serialization, `clap` for CLI parsing, `tracing` for diagnostics, `tokio`/`tokio-util` for runtime/framing/cancellation, rustix for OS operations, and Unicode crates for segmentation/width. Add dependencies for a concrete need; keep interfaces and maintained code small.
+- **`assert!` for bugs, `Result`/`Option` for the outside world.** Assert internal invariants (`assert!`, `assert_eq!`, or `expect("why earlier step guarantees this")`) so logic bugs surface immediately rather than silently skipping prompt segments. Use `Result` or `Option` for pipe I/O, wire input, `config.toml` edits, filesystem lookups, and child execution. Never include raw snapshot or export values in stderr diagnostics.
+- **`unsafe` stays in `mod os` only.** `#![deny(unsafe_code)]` at [main.rs](../crates/cli/src/main.rs) permits only `#[allow(unsafe_code)] mod os;`, enforced mechanically by [budget.rs](../crates/cli/tests/budget.rs). Inside [os.rs](../crates/cli/src/os.rs):
+  - `Strings` stores `Vec<CString>` alongside a null-terminated `Vec<*mut c_char>` pointing into those heap buffers; never mutate or reallocate the `CString` elements after constructing `ptrs`, and keep `&Strings` live across `posix_spawn`.
+  - Destroy `posix_spawnattr_t` and `posix_spawn_file_actions_t` only on paths where their corresponding `*_init` returned `0`.

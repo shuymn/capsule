@@ -1,4 +1,4 @@
-//! Evaluate the public initialization output in an isolated zsh.
+#![allow(clippy::disallowed_types, clippy::disallowed_methods)]
 
 use std::{
     io::Write,
@@ -35,8 +35,6 @@ fn check_initialization(hook_setup: &str) -> Result<(), Box<dyn std::error::Erro
 [[ -n $PROMPT ]] || exit 14
 (( !_CAPSULE_COPROC_PID && !_CAPSULE_FD_IN && !_CAPSULE_FD_OUT )) || exit 15
 
-# Standard hook registration/removal must still reach the captured user hooks
-# after repeated initialization, including listing and pattern removal.
 user_precmd() { order+=first; return 7; }
 late_precmd() { order+=last; }
 add-zsh-hook precmd late_precmd

@@ -1,60 +1,22 @@
 # Tooling
 
-Read this file when changing build, CI, hooks, or tool dependencies.
+[mise.toml](../mise.toml) defines development tasks and pins `uv` and `lefthook`; [rust-toolchain.toml](../rust-toolchain.toml) selects stable Rust via `rustup`; `zsh`, `git`, `ps`, `bash`, and `jq` come from the host OS. Do not commit generated `mise.lock` files.
 
-## Commands and configuration
+## Non-obvious task and environment pitfalls
 
-- Use the tasks in [mise.toml](../mise.toml) as the command source of truth; list them
-  with `mise tasks` (`mise tasks --json` for machines). Run `mise trust` and
-  `mise install` once per checkout. Use the stable toolchain in
-  [rust-toolchain.toml](../rust-toolchain.toml) and formatting settings in
-  [rustfmt.toml](../rustfmt.toml).
-- mise pins exact lefthook and uv versions in `[tools]`; Renovate updates them. Their
-  aqua backend verifies release checksums and attestations at install time, so no
-  `mise.lock` is committed (it would make Renovate bumps fail `--locked` installs).
-- Install zsh, Git, and `ps` from the system, not mise: macOS ships them, and Linux
-  uses the distribution package (`apt-get install zsh`). Rust stays on rustup.
-- `mise run check` and `mise run check:fast` install lefthook hooks. To preserve
-  existing hooks, run `mise run verify` (the same steps as `check`) or individual
-  tasks such as `mise run lint`.
-- [lefthook.yml](../lefthook.yml) owns hook behavior, including formatter auto-staging
-  and merge/rebase skips. Keep hook logic in mise tasks rather than duplicating scripts.
-- [CI](../.github/workflows/ci.yml) sets up tools with jdx/mise-action and uses the
-  same mise tasks on macOS and Linux. Each workflow pins mise in `CI_MISE_VERSION`
-  (a Renovate regex manager updates it); the helper image copies mise from a
-  digest-pinned `ghcr.io/jdx/mise` image. `min_version` in mise.toml is a contributor
-  floor; raise it by hand only when mise.toml needs a newer mise. The Rust setup action treats rustc warnings as errors through
-  `RUSTFLAGS=-D warnings`.
-- Run Python scripts through uv with the version in [.python-version](../.python-version).
-- Use `mise run docker:linux:lint` or `mise run docker:linux:check` for Linux checks
-  from another OS. They build [the helper image](../docker/linux-ci.Dockerfile), which
-  preinstalls the mise tools, mount the repository, and run with the host
-  UID/GID. The check task skips hook installation.
-- Follow [testing.md](testing.md) for suite and PTY checks,
-  [benchmarking.md](benchmarking.md) for latency comparisons and acquisition diagnostics, and
-  [releasing.md](releasing.md) for version, candidate, and promotion rules.
+- **`verify` vs `check`**: Agents and CI must run `mise run fmt`, `mise run verify`, and `mise run test:pty`. Avoid `mise run check` and `mise run check:fast` unless intentionally installing or refreshing git hooks via `lefthook install`.
+- **Container target isolation (`docker:linux:*`)**: The Docker tasks in [mise.toml](../mise.toml) run [linux-ci.Dockerfile](../docker/linux-ci.Dockerfile) under the caller's `uid:gid` and mount a container-local `tmpfs` at `/workspace/target` (`exec,mode=1777`) so Linux builds neither clobber macOS `target/` artifacts nor leave root-owned files in the working tree.
+- **Nix ignores untracked files**: `mise run nix:check` evaluates [flake.nix](../flake.nix) from the Git index/tree; any newly created source or fixture file that is still untracked in Git is invisible to Nix builds and will fail `nix:check` even when `cargo test` passes.
+- **Release tag check on dirty trees**: `mise run release:check` validates a candidate commit against its version tag and fails whenever `[workspace.package].version` already matches an ancestor `vX.Y.Z` tag; use `mise run release:test` (included in `verify`) during normal development.
 
-## Clippy policy
+## Mechanical guardrails
 
-- [Cargo.toml](../Cargo.toml) defines workspace lint levels, including forbidden
-  unsafe code and denied `unwrap`/`expect`/`panic!`/`todo!`/`unimplemented!`/`dbg!` use in all code and tests.
-- [clippy.toml](../clippy.toml) defines complexity/size thresholds. Enable
-  `#![warn(clippy::pedantic, clippy::nursery, clippy::cargo)]` in each crate root;
-  `mise run lint` promotes these warnings to errors.
-- Keep duplicate-crate checks enabled. The named exceptions cover incompatible
-  proc-macro `syn` versions and WASI binding/parser `wit-bindgen`/`hashbrown` versions.
-  After dependency updates, inspect both commands below; metadata may retain
-  WASI-only macro dependencies absent from tree output. Remove an exception when
-  its duplicate disappears, and retain diagnostics for the host macOS/Linux graph.
+- **Single-threaded lint bans**: [clippy.toml](../clippy.toml) forbids concurrency primitives and `std::process::Command` across production code. `#[allow(clippy::disallowed_types, clippy::disallowed_methods)]` is permitted only at the top of integration test harnesses under `crates/cli/tests/`.
+- **Zero duplicate crate versions & flat budget**: Keep the entire dependency graph free of duplicate crate versions across all targets, and keep runtime dependencies, line counts, and FFI boundaries within [budget.rs](../crates/cli/tests/budget.rs). After any `Cargo.toml` or `Cargo.lock` change, verify:
 
 ```sh
 cargo tree --workspace --all-features --target all --locked -d
-cargo metadata --all-features --locked
+cargo metadata --format-version 1 --all-features --locked \
+  | jq '.packages | group_by(.name) | map(select(length > 1) | map([.name, .version]))'
+cargo test --locked --test budget
 ```
-
-## Adding tools
-
-Prefer Cargo tools or rustup components; otherwise pin an exact version in mise.toml
-`[tools]`. Pin a tool used only by an opt-in task in that task's `tools`, with a
-Renovate regex manager, so `mise install` stays minimal. Document new binary dependencies in the README and guard optional
-automation with checks inside the mise task, as `install:lefthook` does.

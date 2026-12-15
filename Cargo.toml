@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*"]
+members = ["crates/cli"]
 resolver = "2"
 
 [workspace.package]
@@ -12,56 +12,26 @@ keywords = ["prompt", "zsh", "macos"]
 categories = ["command-line-utilities"]
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
-# Deny footguns and half-finished code paths
+disallowed_types = "deny"
+disallowed_methods = "deny"
+unwrap_used = "deny"
 dbg_macro = "deny"
-expect_used = "deny"
-infinite_loop = "deny"
-map_err_ignore = "deny"
-panic = "deny"
-str_to_string = "deny"
-implicit_clone = "deny"
 todo = "deny"
 unimplemented = "deny"
-unwrap_used = "deny"
-
-# Stricter API / docs hygiene (warnings promoted to errors via -D warnings in mise run lint)
-missing_errors_doc = "warn"
-missing_panics_doc = "warn"
+infinite_loop = "deny"
+multiple_crate_versions = "deny"
 
 [workspace.dependencies]
-capsule-core = { path = "crates/core" }
-capsule-protocol = { path = "crates/protocol" }
-clap = { version = "4", features = ["derive"] }
-thiserror = "2"
-anyhow = "1"
+libc = "0.2.191"
+rustix = { version = "1.1", features = ["fs", "process", "event", "pipe"] }
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 serde = { version = "1", features = ["derive"] }
-toml = "1.0"
-tracing = "0.1"
-unicode-width = "0.2"
-tokio = { version = "1", features = ["rt", "net", "io-util", "io-std", "signal", "sync", "time", "process", "macros"] }
-tokio-util = { version = "0.7", features = ["codec", "rt"] }
-rustix = { version = "1", features = ["fs", "process"] }
-unicode-segmentation = "1"
-futures-core = { version = "0.3", default-features = false }
-time = { version = "0.3", features = ["local-offset"] }
 regex-lite = "0.1"
-tempfile = "3"
-proptest = { version = "1", default-features = false, features = ["std"] }
-pulldown-cmark = { version = "0.13", default-features = false }
-unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
-bolero = "0.13"
-anstyle = "1"
-serde_json = "1"
-strum = { version = "0.28", features = ["derive"] }
+unicode-segmentation = "1"
+unicode-width = "0.2"
 
-# `cargo bolero test` builds fuzz targets with this profile.
-[profile.fuzz]
-inherits = "dev"
-opt-level = 3
-debug = "line-tables-only"
-incremental = false
-codegen-units = 1
+[profile.release]
+strip = true

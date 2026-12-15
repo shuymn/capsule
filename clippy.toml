@@ -1,13 +1,20 @@
-# Clippy configuration (thresholds). Lint levels live in Cargo.toml [lints] and crate attributes.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
 cognitive-complexity-threshold = 15
 too-many-arguments-threshold = 5
 too-many-lines-threshold = 200
 type-complexity-threshold = 250
 single-char-binding-names-threshold = 2
 excessive-nesting-threshold = 6
+allowed-duplicate-crates = []
 
-# Proc-macro dependencies are migrating from syn 2 to syn 3 independently.
-# getrandom's WASI preview-2 and preview-3 bindings require different wit-bindgen versions.
-# Their macro metadata also retains wasmparser's older hashbrown beside indexmap's version.
-# See docs/tooling.md for the dependency check and removal condition.
-allowed-duplicate-crates = ["syn", "wit-bindgen", "hashbrown"]
+disallowed-types = [
+  { path = "std::sync::Arc", reason = "keep state in the single-threaded &mut Worker" },
+  { path = "std::sync::Mutex", reason = "mutate state directly through &mut Worker on one thread" },
+  { path = "std::sync::RwLock", reason = "mutate state directly through &mut Worker on one thread" },
+  { path = "std::process::Command", reason = "use os::spawn to start each child in a dedicated process group" },
+]
+disallowed-methods = [
+  { path = "std::thread::spawn", reason = "hung filesystem isolation is in negative space; keep worker single-threaded" },
+  { path = "std::thread::Builder::spawn", reason = "hung filesystem isolation is in negative space; keep worker single-threaded" },
+]

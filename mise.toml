@@ -5,7 +5,7 @@ min_version = "2026.10.17"
 
 [vars]
 # Shared by the docker:linux:* tasks; the image name can be overridden.
-docker_run = "docker run --rm -it --user $(id -u):$(id -g) --env CARGO_HOME=/tmp/cargo --env RUSTUP_HOME=/tmp/rustup --volume ${PWD}:/workspace --workdir /workspace ${CAPSULE_LINUX_CI_IMAGE:-capsule-linux-ci}"
+docker_run = "docker run --rm -it --user $(id -u):$(id -g) --env CARGO_HOME=/tmp/cargo --env RUSTUP_HOME=/tmp/rustup --volume ${PWD}:/workspace --tmpfs /workspace/target:exec,mode=1777 --workdir /workspace ${CAPSULE_LINUX_CI_IMAGE:-capsule-linux-ci}"
 
 [tools]
 lefthook = "2.3.2"
@@ -48,27 +48,16 @@ run = [
 ]
 
 [tasks.test]
-description = "Run PTY-driver CLI regressions plus unit, integration, and documentation tests"
+description = "Run PTY-driver CLI regressions plus unit and integration tests"
 run = [
   "uv run --no-project python -m unittest discover -s scripts -p test_session_pty.py",
   "cargo test --workspace --all-targets --all-features --locked",
-  "cargo test --workspace --doc --all-features --locked",
 ]
 
 [tasks."test:pty"]
 description = "Run the real-PTY zsh/worker contract (requires zsh, git, and ps)"
 depends = ["build"]
 run = "uv run --no-project scripts/session_pty.py"
-
-[tasks."test:mutants"]
-description = "Run mutation testing; pass cargo-mutants options such as --in-diff or --file after the task name"
-tools = { "github:sourcefrog/cargo-mutants" = "27.1.0" }
-run = "cargo mutants"
-
-[tasks."test:fuzz"]
-description = "Fuzz one bolero target with libFuzzer (requires a nightly toolchain): mise run test:fuzz <package> <test path> [-T 10m]"
-tools = { "cargo:cargo-bolero" = "0.13.5" }
-run = "cargo +nightly bolero test --package"
 
 [tasks.doc]
 description = "Build documentation without dependency docs"
@@ -123,11 +112,6 @@ description = "Install git hooks, then run verify"
 alias = "check"
 depends = ["install:lefthook"]
 run = [{ task = "verify" }]
-
-[tasks."bench:prompt"]
-description = "Benchmark capsule against starship (requires starship and git)"
-depends = ["build:release"]
-run = "cargo run -p capsule-prompt-bench --bin prompt-bench --release -- --capsule-bin target/release/capsule"
 
 [tasks."bench:latency"]
 description = "Compare prompt latency with Starship and a plain prompt (requires zsh, git, and starship)"

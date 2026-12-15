@@ -170,7 +170,7 @@ class Shell:
         self.home = root / name
         self.home.mkdir()
         (self.home / "work").mkdir()
-        (self.home / ".capsule").mkdir()
+        (self.home / ".config/capsule").mkdir(parents=True)
         self.workers: set[int] = set()  # Historical diagnostics, never signal targets.
         self.live_workers = {}
         self.closed = False
@@ -178,14 +178,9 @@ class Shell:
         script = self.home / "acquire.sh"
         script.write_text(fixtures.ACQUIRE_SCRIPT)
         self.write_config(fixtures.flicker_fixture(self.home) if flicker else fixtures.acquire_config(script))
-        capsule_bin = self.home / "capsule-bin"
-        capsule_bin.mkdir()
-        (capsule_bin / "capsule").symlink_to(binary)
         path = f"{binary.parent}:/usr/bin:/bin"
         if flicker:
             path = f"{self.home / 'bin'}:{path}"
-        # Generated integration uses `command capsule` for worker/fd-config.
-        path = f"{capsule_bin}:{path}"
         init = subprocess.run([str(binary), "init", "zsh"], capture_output=True, check=True)
         self.write("init.zsh", init.stdout)
         self.write(".zshrc", fixtures.zshrc(path, precmd_setup))
@@ -211,7 +206,7 @@ class Shell:
 
     @property
     def config_path(self) -> Path:
-        return self.home / ".capsule/config.toml"
+        return self.home / ".config/capsule/config.toml"
 
     def write_config(self, text: str) -> None:
         self.config_path.write_text(text)
