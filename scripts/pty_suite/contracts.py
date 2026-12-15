@@ -28,19 +28,19 @@ CONTRACTS = (
     ),
     Contract(
         "Cleanup safety",
-        "Confirmed-dead worker identities are retired; historical PIDs never become signal targets after reuse",
+        "Confirmed-dead worker identities are retired. Historical PIDs never become signal targets after reuse",
         ("retired_worker_pids_are_not_cleanup_targets",),
     ),
     Contract(
         "One shell",
-        "One worker; resize/keymap changes reuse acquisition",
+        "One worker per shell. Resize and keymap changes reuse acquisition",
         ("one_shell_starts_one_worker", "resize_and_keymap_rerender_without_acquisition"),
     ),
     Contract(
         "Empty Enter",
-        "Empty Enter is an ordinary prompt: it shows Git changes made outside the shell, keeps zsh's unchanged `$?` as the status, "
-        "and omits the previous command's duration; the next command, including one using a nested line editor, shows its own duration; "
-        "repeated empty Enter settles on the newest generation with the same worker",
+        "Empty Enter shows Git changes made outside the shell, keeps zsh's unchanged `$?` as the status, "
+        "and omits the previous command's duration. The next command, including one using a nested line editor, shows its own duration. "
+        "Repeated empty Enter settles on the newest generation with the same worker",
         (
             "empty_enter_refreshes_git_keeps_shell_status_and_omits_duration",
             "repeated_empty_enter_settles_on_the_newest_generation_with_one_worker",
@@ -50,9 +50,8 @@ CONTRACTS = (
     ),
     Contract(
         "Hook matrix",
-        "For commands and empty Enter combined with named or preserved hooks that change cwd, exports, or `PROMPT_SUBST`, "
-        "or raise a preserved-hook shell error: each prompt advances one generation on the same worker, acquisition sees post-hook cwd/exports, "
-        "status follows zsh's `$?`, duration appears only after a command, and the prompt stays literal for the current option",
+        "Combine commands and empty Enter with hooks that change cwd, exports or `PROMPT_SUBST`, or with a preserved-hook error. "
+        "Require one generation on the same worker, post-hook cwd and exports, zsh's `$?`, duration only for commands and literal prompt data",
         ("user_hook_changes_keep_snapshot_shell_status_and_literal_prompt_for_commands_and_empty_enter",),
     ),
     Contract(
@@ -77,9 +76,9 @@ CONTRACTS = (
     ),
     Contract(
         "Revalidation",
-        "With file-controlled slow acquisition released before the deadline and unchanged cwd/environment/config, ordinary commands "
-        "preserve Git/tool information in every intermediate frame and actual shell prompt assignment, including finalized precmd; "
-        "the first command after a directory-aware precmd hook updates exports also preserves the settled display",
+        "With file-controlled slow acquisition released before the deadline and unchanged cwd, exports, config and HEAD, ordinary commands "
+        "preserve the branch, Git dirty indicator and tool output in every intermediate frame and actual shell prompt assignment, including finalized precmd. "
+        "The first command after a directory-aware precmd hook updates exports also preserves the settled display",
         (
             "ordinary_command_preserves_git_and_tools_in_every_render_and_precmd",
             "first_command_after_directory_hook_update_retains_settled_display",
@@ -96,11 +95,12 @@ CONTRACTS = (
     ),
     Contract(
         "Invalidation",
-        CLAUSE,
+        "After a cwd change, export change or valid configuration change, every pending render shows the current Tier-0 branch, file and applicable exports "
+        "without stale command output or Git dirty indicators. An invalid reload preserves the previous plan and settled display",
         (
             "changed_cwd_discards_settled_external_display_immediately",
             "changed_exported_environment_discards_settled_external_display_immediately",
-            "changed_valid_config_clears_display_after_plan_load_before_acquisition_finishes",
+            "changed_valid_config_shows_tier0_before_commands_complete",
             "invalid_config_retains_previous_valid_plan_and_settled_display",
         ),
     ),
@@ -143,8 +143,8 @@ CONTRACTS = (
     Contract(
         "Named hook",
         "After a named `precmd` enables `PROMPT_SUBST` and raises a genuine shell error, the expanded worker display and a later matching "
-        "response stay literal without marker side effects; the following empty Enter omits the skipped command's duration; "
-        "the next command keeps its status and worker",
+        "response stay literal without marker side effects. The following empty Enter omits the skipped command's duration. "
+        "The next command keeps its status and worker",
         (
             "named_precmd_error_expands_worker_display_literally",
             "response_after_named_precmd_error_stays_literal",
@@ -154,7 +154,7 @@ CONTRACTS = (
     ),
     Contract(
         "Exit and exec",
-        "Pipes close; worker and active acquisition descendants terminate; exec cleanup is checked after a replacement-ready marker "
+        "Pipes close and the worker and active acquisition descendants terminate. Check exec cleanup after a replacement-ready marker "
         "and while the controlled replacement remains alive",
         (
             "exit_closes_cloexec_pipes_and_cleans_active_process_group",

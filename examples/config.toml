@@ -12,7 +12,7 @@ style = { fg = "green" }
 
 [module.values]
 version = [{ command = ["node", "--version"], regex = 'v?(\d[\d.]*)' }]
-# Try request files in cwd in order; do not use them as executable-version fallbacks.
+# Read version files in the current directory in order; do not use them as executable-version fallbacks.
 # Without either file, the optional section in format is omitted.
 requested = [{ file = ".node-version" }, { file = ".nvmrc" }]
 

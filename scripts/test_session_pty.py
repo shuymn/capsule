@@ -2,6 +2,7 @@
 
 import ast
 from pathlib import Path
+from types import SimpleNamespace
 import os
 import stat
 import subprocess
@@ -10,7 +11,7 @@ import tempfile
 import unittest
 
 from pty_suite import contracts
-from pty_suite.assertions import display_width, external
+from pty_suite.assertions import assert_history, display_width, external
 from pty_suite.harness import SUBST_PROMPT, frame_record, parse_state, parse_transition, unescape
 from pty_suite.scenarios.hooks import MATRIX_CASES
 
@@ -131,6 +132,26 @@ class HarnessTests(unittest.TestCase):
     def test_external_markers_and_display_width_ignore_escapes(self):
         self.assertEqual(external(b"TOOL_OLD ENV=exported x"), {b"TOOL_OLD", b"ENV=exported"})
         self.assertEqual(display_width(b"%{\x1b[31m%}INPUT%{\x1b[0m%}"), 5)
+
+    def test_tier0_replaces_prior_display_at_first_apply_and_stays_until_settled(self):
+        pending = b"PTY_BRANCH_NEW FILE_NEW ENV=exported"
+        settled = pending + b" TOOL_NEW [?]"
+        old = b"TOOL_OLD"
+        transitions = [
+            dict(event=b"precmd", effective=old),
+            dict(event=b"apply", effective=pending, complete=b"0"),
+            dict(event=b"callback", effective=pending),
+            dict(event=b"apply", effective=settled, complete=b"1"),
+        ]
+        prompt = SimpleNamespace(
+            generation=2, renders=lambda: [(pending, False), (settled, True)],
+            transitions=lambda: transitions, finalized=lambda: True, applied=lambda complete: complete,
+        )
+        assert_history(prompt, external(pending), external(settled), before_first=external(old))
+        for wrong in (b"", old, settled, pending + b" [?]"):
+            transitions[2]["effective"] = wrong
+            with self.subTest(wrong=wrong), self.assertRaises(AssertionError):
+                assert_history(prompt, external(pending), external(settled), before_first=external(old))
 
     def test_hook_matrix_covers_every_action_for_both_triggers(self):
         self.assertEqual(len(set(MATRIX_CASES)), 16)

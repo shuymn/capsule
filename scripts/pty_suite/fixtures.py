@@ -142,11 +142,12 @@ REPLACEMENT_SCRIPT = (
 def flicker_fixture(home: Path) -> str:
     """File-controlled gates keep ordinary commands' exported snapshots identical."""
     (home / "work/.git").mkdir()
+    (home / "work/.git/HEAD").write_text("ref: refs/heads/PTY_BRANCH_OLD\n")
     (home / "bin").mkdir()
     for name in ("git", "tool"):
         script = home / "bin" / name
         action = (
-            'printf "# branch.head %s\\n" "$mode"\n'
+            'printf "# branch.head %s\\n? pending-file\\n" "$mode"\n'
             if name == "git" else 'printf "%s" "$mode"\n'
         )
         script.write_text(
@@ -169,7 +170,7 @@ def flicker_fixture(home: Path) -> str:
     (home / "work/condition").write_text("present")
     # Prepare fresh executables before zsh's first precmd, outside acquisition
     # deadlines. Setup must not leave counts or generation-completion witnesses.
-    for name, expected in (("git", b"# branch.head PTY_BRANCH_OLD\n"), ("tool", b"TOOL_OLD")):
+    for name, expected in (("git", b"# branch.head PTY_BRANCH_OLD\n? pending-file\n"), ("tool", b"TOOL_OLD")):
         result = subprocess.run(
             [str(home / "bin" / name)],
             cwd=home / "work",

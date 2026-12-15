@@ -1,56 +1,23 @@
-# Configuration
+# Configuration semantics
 
-Read this file when editing configuration or adding prompt values. Use generic modules for tool-specific display; keep detectors in configuration.
+See [config.rs](../crates/cli/src/config.rs), [render.rs](../crates/cli/src/render.rs), and [examples/config.toml](../examples/config.toml) (`capsule preset`) for schema types and default style values. Keep tool-specific display in `schema_version = 2` `[[module]]` entries; do not add built-in tool modules, caching keys, or unrequested settings.
 
-## File and examples
+## Lookup and live reload
 
-Use an exported `XDG_CONFIG_HOME` plus `capsule/config.toml` when set. Relative values resolve from cwd; an empty value selects `capsule/config.toml` in cwd. Otherwise, lookup uses `~/.config/capsule/config.toml`, then `~/.capsule/config.toml`. A missing file uses defaults.
+- **Config path**: `$XDG_CONFIG_HOME/capsule/config.toml` when `XDG_CONFIG_HOME` is an exported absolute path; otherwise `$HOME/.config/capsule/config.toml` when `HOME` is an absolute path. Relative or empty roots are ignored. Symlinks are followed for `config.toml` (supporting Nix / Home Manager and dotfile symlinks).
+- **Reload trigger**: Every generation (including empty Enter) stats `(dev, ino, mtime, mtime_nsec, size)`. Local `L` redraws (terminal resize or vi keymap switch) reuse the active plan and observations without touching the filesystem.
+- **Failure retention**: An unreadable, non-UTF-8, oversized, or invalid `config.toml` logs one single-line warning per distinct file stamp and keeps the previous valid plan (or built-in defaults if startup configuration was invalid). Deleting `config.toml` restores built-in defaults on the next generation.
 
-Keep one top-level `schema_version = 2`. `capsule preset` prints the complete [examples/config.toml](../examples/config.toml); select the needed modules when creating or merging configuration.
+## Non-obvious candidate and condition rules
 
-## Modules and values
+- **Empty succeeds; unset or failed falls back.** Candidate fallback advances on unset environment variables, missing/symlinked/oversized files, missing executables, nonzero exit status, child timeout, regex mismatch, or an unmatched optional capture group 1. An exported empty variable (`FOO=""`), an empty regular file, empty command stdout (exit 0), or an empty matched capture group 1 **succeeds** and stops fallback. Likewise, `FOO=""` counts as present in `when.env`. (A module whose final expanded `format` string is empty is omitted from the prompt.)
+- **Keep requested vs executed versions separate.** Do not place `.node-version` or `.nvmrc` as a fallback behind `command = ["node", "--version"]`: a version file declares what the directory *requests*, whereas `node` reports what `PATH` actually runs. Expose them as separate values (see `capsule preset`).
+- **Path restrictions on sources**:
+  - `file` and `when.files` accept only relative paths without `.` or `..` components, reject symlinks at both parent and target components, and open `file` candidates with `O_NOFOLLOW`.
+  - `command` runs `argv` directly without a shell; invoke a shell explicitly only when shell syntax is intended. `command[0]` rejects `.`, `..`, and relative slash paths—bare names search only absolute `PATH` directories (defaulting to `/usr/bin:/bin` only when `PATH` is unset, not when `PATH=""`), while paths containing `/` must be absolute.
+- **Within-generation `argv` sharing**: Identical `command` arrays across any active modules run once per generation and share stdout or failure; every candidate resets on the next generation.
 
-Define modules with `[[module]]` and named candidate arrays under `[module.values]`. Module fields are `name`, `when`, `format`, `icon`, `style`, `connector`, `arbitration`, and `slot`. Each candidate sets exactly one source:
+## Format escaping and cross-slot arbitration
 
-| Source | Behavior |
-| --- | --- |
-| `env = "NAME"` | Read the shell's exported value; preserve whitespace and distinguish empty from unset |
-| `file = "relative/path"` | Read text relative to cwd; reject absolute paths and `.` / `..` components; trim whitespace |
-| `command = ["program", "arg"]` | Execute argv directly with cwd and the full exported environment; trim stdout |
-
-Try candidates in array order. Missing data, regex mismatch, command failure, and timeout permit fallback. The first success stops fallback, including an empty value. Optional `regex` extracts capture group 1. Shell syntax requires an explicit shell executable in argv. Within one prompt, identical argv runs once and every candidate using it shares the output, so several regexes can extract different values from one command. Consult [architecture](architecture.md) for resource limits.
-
-Keep candidates semantically equivalent. A version file declares the requested version; a version command reports the executable selected by the shell. Use separate named values when displaying both.
-
-Use `when.files` for regular-file presence and `when.env` for exported-variable presence. Each list uses OR; the two lists combine with AND. Empty lists impose no condition, and an empty exported value counts as present.
-
-| Format | Behavior |
-| --- | --- |
-| `{name}` | Hide the module while this required value is unavailable |
-| `[text {name}]` | Omit this section while its required value is unavailable; nesting is supported |
-| `{{`, `[[` | Render literal `{`, `[` |
-| `{[}`, `{]}` | Render literal `[`, `]`, also inside a section and at its start |
-
-`[[` is a literal `[` wherever it appears, and `]` closes the innermost section, so use `{[}` and `{]}` inside sections: `[{[}x{]}]` is a section that shows `[x]`. A section cannot start with a nested section; put text before it.
-
-Keep declaration order. The default `slot = "line1"` places modules after Git; `"line2"` places them before time. `arbitration = { group = "runtime", priority = 10 }` chooses one ready module per group across both slots, preferring lower priority then declaration order.
-
-## Display settings
-
-| Section | Settings |
-| --- | --- |
-| `character` | `disabled`, `glyph`, `success_style`, `error_style`, `vicmd.glyph`, `vicmd.style` |
-| `directory` | `disabled`, `style`, `read_only_style` |
-| `git` | `disabled`, `icon`, `connector`, `style`, `indicator_style`, `state_style`, `detached_hash_style` |
-| `cmd_duration` | `disabled`, `threshold_ms`, `connector`, `style` |
-| `time` | `disabled`, `format` (`HH:MM:SS` / `HH:MM`), `connector`, `style` |
-| `connectors` | `style` |
-| `color_map` | symbolic color names mapped to 30–37 or 90–97 |
-
-Styles accept `fg`, `bold`, and `dimmed`; omitted fields inherit their defaults. Colors are `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, and `bright_black`. A `vicmd.style` override applies independently of exit status. Read [style.rs](../crates/core/src/plan/style.rs) for defaults.
-
-## Reload and verification
-
-Before each prompt, including after empty Enter, the worker reads configuration and the exported environment. Width/keymap changes reuse observations. Invalid reloads report a diagnostic and retain the last valid plan; invalid startup configuration uses defaults.
-
-Validate generated TOML with `ConfigPlan::parse`. Unknown fields, duplicate names, invalid sources/regex/formats, undefined values, and exceeded limits reject the document. Verify changed behavior in an isolated zsh home/config, including fallback order, empty versus unset values, optional sections, or arbitration as applicable.
+- **Literal brackets inside optional `[...]` sections**: `{{` and `[[` always emit literal `{` and `[`. Because `[[` never opens two nested optional sections, put literal text or `{[}` before a nested `[...]` section, and write `{[}` / `{]}` to emit literal `[` / `]` inside an optional section (for example, `[{[}{state}{]}]`).
+- **Cross-slot arbitration**: `arbitration = { group = "...", priority = 10 }` competes across **both** `line1` and `line2` simultaneously. Among modules in the same group whose `when` matched and whose required `{...}` values resolved to non-empty output, only the module with the lowest `priority` number renders (ties broken by declaration order in `config.toml`).

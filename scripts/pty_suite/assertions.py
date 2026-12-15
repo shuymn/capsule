@@ -9,7 +9,7 @@ from .harness import eventually
 # Display markers produced by the flicker fixture's external (acquired) modules.
 EXTERNAL_MARKERS = {
     b"PTY_BRANCH_OLD", b"PTY_BRANCH_NEW", b"TOOL_OLD", b"TOOL_NEW",
-    b"FILE_OLD", b"COND_OLD", b"ENV=exported", b"RELOADED-",
+    b"[?]", b"FILE_OLD", b"FILE_NEW", b"COND_OLD", b"CURRENT-", b"ENV=exported", b"RELOADED-",
 }
 
 
@@ -22,7 +22,7 @@ def display_width(line: bytes) -> int:
     return len(re.sub(rb"%\{.*?%\}", b"", line).decode())
 
 
-def assert_history(prompt, pending, settled=None):
+def assert_history(prompt, pending, settled=None, *, before_first=None):
     """Check every emitted render and actual prompt, including precmd fallback."""
     renders = prompt.renders()
     transitions = prompt.transitions()
@@ -34,13 +34,11 @@ def assert_history(prompt, pending, settled=None):
     for text, complete in renders:
         expected = settled if complete else pending
         assert external(text) == expected, ("render", generation, complete, expected, text)
+    expected = pending if before_first is None else before_first
     for transition in transitions:
         if transition["event"] == b"apply":
             expected = settled if transition["complete"] == b"1" else pending
-            assert external(transition["effective"]) == expected, ("apply", generation, expected, transition)
-        else:
-            # Callbacks can finish a batch containing the settled frame.
-            assert external(transition["effective"]) in (pending, settled), ("prompt transition", generation, pending, transition)
+        assert external(transition["effective"]) == expected, ("prompt transition", generation, expected, transition)
 
 
 def wait_pending(prompt, predicate):

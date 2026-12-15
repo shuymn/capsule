@@ -1,4 +1,4 @@
-//! Check the public preset output.
+#![allow(clippy::disallowed_types, clippy::disallowed_methods)]
 
 use std::process::Command;
 

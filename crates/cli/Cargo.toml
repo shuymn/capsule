@@ -15,23 +15,16 @@ name = "capsule"
 path = "src/main.rs"
 
 [dependencies]
-anyhow.workspace = true
-capsule-core.workspace = true
-capsule-protocol.workspace = true
-clap.workspace = true
-tokio.workspace = true
-tokio-util.workspace = true
+libc.workspace = true
 rustix.workspace = true
-time.workspace = true
-tracing.workspace = true
+toml.workspace = true
+serde.workspace = true
+regex-lite.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true
 
 [dev-dependencies]
-proptest.workspace = true
-pulldown-cmark.workspace = true
-tempfile.workspace = true
-toml.workspace = true
-tokio.workspace = true
-unicode-properties.workspace = true
+tempfile = { version = "3", default-features = false }
 
 [lints]
 workspace = true

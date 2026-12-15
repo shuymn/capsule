@@ -1,67 +1,37 @@
-# Migrate to schema v2 and session workers
+# Migrate from 0.x to schema v2
 
-Use this procedure to replace a daemon-based installation with schema v2 and one worker per zsh session, or to restore the previous installation.
+Capsule 1.0+ runs one worker per zsh session and reads `schema_version = 2` configuration. No background service or socket remains.
 
-## Preserve the previous installation
+## 1. Remove the 0.x daemon
 
-Record the package source and version. Before replacing the old binary, use zsh to save it and the selected configuration:
-
-```zsh
-capsule_backup="$HOME/.local/state/capsule-before-v2-$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$capsule_backup"
-cp "$(command -v capsule)" "$capsule_backup/capsule"
-capsule --version > "$capsule_backup/version"
-
-if [[ ${(t)XDG_CONFIG_HOME} == *export* ]]; then
-  capsule_config="${XDG_CONFIG_HOME:-.}/capsule/config.toml"
-else
-  capsule_config="$HOME/.config/capsule/config.toml"
-  [[ -f "$capsule_config" ]] || capsule_config="$HOME/.capsule/config.toml"
-fi
-[[ "$capsule_config" == /* ]] || capsule_config="$PWD/$capsule_config"
-printf '%s\n' "$capsule_config" > "$capsule_backup/config-path"
-if [[ -f "$capsule_config" ]]; then
-  cp "$capsule_config" "$capsule_backup/config.toml"
-fi
-printf 'Saved installation: %s\n' "$capsule_backup"
-```
-
-Keep the printed backup directory. The script follows the [configuration lookup](extending.md#file-and-examples) and records an absolute path for restoration. If the old binary is unavailable, obtain the previous package/version before proceeding.
-
-## Retire the old service
-
-For an imperatively installed service, use the saved old CLI before upgrading:
-
-```zsh
-"$capsule_backup/capsule" daemon uninstall
-```
-
-If uninstalling through the old CLI is unavailable, verify the service is imperatively managed and use the matching commands:
-
-macOS:
-
-```zsh
-launchctl print "gui/$(id -u)/com.github.shuymn.capsule"
-launchctl bootout "gui/$(id -u)/com.github.shuymn.capsule"
-mv "$HOME/Library/LaunchAgents/com.github.shuymn.capsule.plist" "$capsule_backup/"
-```
-
-Linux:
+Before replacing the 0.x binary, uninstall any user service it registered:
 
 ```sh
-systemctl --user disable --now capsule.socket
-systemctl --user stop capsule.service
+capsule daemon uninstall
 ```
 
-Keep disabled systemd unit files for rollback. Stop a foreground daemon in its owning terminal. Confirm the Capsule service has stopped.
+If the 0.x binary is already gone, remove the service directly:
 
-For Home Manager, NixOS, or nix-darwin, remove `programs.capsule.daemon`, keep `programs.capsule.enable = true`, and deploy through the existing Nix owner. Move daemon environment entries into the shell's exported environment. Set `programs.capsule.enableZshIntegration = false` if another configuration owns initialization. Manage service files through Nix.
+- **macOS (`launchd`)**:
+  ```sh
+  launchctl bootout "gui/$(id -u)/com.github.shuymn.capsule" 2>/dev/null || true
+  rm -f "$HOME/Library/LaunchAgents/com.github.shuymn.capsule.plist"
+  ```
+- **Linux (`systemd`)**:
+  ```sh
+  systemctl --user disable --now capsule.socket capsule.service
+  rm -f "$HOME/.config/systemd/user/capsule.socket" "$HOME/.config/systemd/user/capsule.service"
+  ```
+- **Nix (Home Manager / NixOS / nix-darwin)**: remove `programs.capsule.daemon`, keep `programs.capsule.enable = true`, and move any daemon environment variables into your shell's exported environment.
 
-## Convert the configuration
+Remove `CAPSULE_SOCKET_PATH` and `CAPSULE_SOCK_DIR` exports from `.zshenv` or `.zshrc`.
 
-Retain one top-level `schema_version = 2` and preserve display sections, styles, and connectors. Remove `[timeout]`, `[cache]`, and legacy `CAPSULE_SOCKET_PATH` / `CAPSULE_SOCK_DIR` exports.
+## 2. Update `config.toml`
 
-Replace `[[module.source]]` blocks with `[module.values]` arrays. Group sources by `name`, use `value` for an omitted name, and preserve candidate order:
+1. Move `~/.capsule/config.toml` to `~/.config/capsule/config.toml` (or `$XDG_CONFIG_HOME/capsule/config.toml` when `XDG_CONFIG_HOME` is an absolute path).
+2. Set `schema_version = 2` at the top level and delete `[timeout]` and `[cache]`.
+3. Replace any relative slash-containing command (`./tool`, `bin/tool`) with a bare program name on `PATH` or an absolute path.
+4. Convert `[[module.source]]` blocks into `[module.values]` candidate arrays (use `value` when `source.name` was omitted):
 
 ```toml
 schema_version = 2
@@ -77,33 +47,8 @@ region = [
 ]
 ```
 
-Validate the converted document with `ConfigPlan::parse` and an isolated zsh home/config, using the [current value and reload rules](extending.md). Install the new binary, retain exactly one `eval "$(capsule init zsh)"` initialization, and start a new shell.
+See [extending.md](extending.md) for full value, condition, and format semantics.
 
-WHEN migration completes, the new shell SHALL show the intended prompt information with one session worker and no shared daemon. WHEN that shell exits or executes `exec zsh`, its worker SHALL stop.
+## 3. Start a new shell
 
-## Roll back
-
-Restore the configuration before starting the old runtime. If there was no old file, preserve the new configuration in the backup:
-
-```zsh
-# Set this to the directory printed during backup.
-capsule_backup='/absolute/path/to/saved-installation'
-capsule_config=$(cat "$capsule_backup/config-path")
-if [[ -f "$capsule_backup/config.toml" ]]; then
-  cp "$capsule_backup/config.toml" "$capsule_config"
-elif [[ -f "$capsule_config" ]]; then
-  mv "$capsule_config" "$capsule_backup/config-v2.toml"
-fi
-```
-
-For a previously imperative installation:
-
-```zsh
-export PATH="$capsule_backup:$PATH"
-rehash
-capsule --version
-capsule daemon install
-exec zsh
-```
-
-Keep the saved binary first on `PATH` in subsequent shells until the package manager restores the old version. For Nix-managed installations, restore the matching old flake revision/deployment through its Nix owner, then start a new shell. Confirm the restored version and prompt before discarding either configuration.
+Install the updated binary, keep `eval "$(capsule init zsh)"` in `.zshrc`, and start a fresh `zsh` (`exec zsh`). Closing the shell or running `exec zsh` terminates its worker automatically.

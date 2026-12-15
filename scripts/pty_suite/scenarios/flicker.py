@@ -13,7 +13,7 @@ def run_flicker(suite):
     with suite.session("flicker", flicker=True) as shell:
         shell.complete(1)
         assert shell.count() == 1
-        old = {b"PTY_BRANCH_OLD", b"TOOL_OLD", b"FILE_OLD", b"COND_OLD"}
+        old = {b"PTY_BRANCH_OLD", b"TOOL_OLD", b"FILE_OLD", b"COND_OLD", b"[?]"}
         shell.state()
         assert external(shell.rendered) == old
         gates = Gates(shell)
@@ -85,7 +85,7 @@ def run_flicker(suite):
             shell.write("tool.mode", "TOOL_NEW")
             shell.path("work/version").unlink()
             shell.path("work/condition").unlink()
-            changed = {b"PTY_BRANCH_NEW", b"TOOL_NEW"}
+            changed = {b"PTY_BRANCH_NEW", b"TOOL_NEW", b"[?]"}
             with gates.stage("true") as prompt:
                 gates.release("git")
                 gates.wait_done("git", "Git finishes before tool")
@@ -101,6 +101,7 @@ def run_flicker(suite):
             shell.resize(100)
             suite.record("external_snapshot_commits_atomically_and_clears_missing_values_and_false_conditions")
 
+            shell.write("work/.git/HEAD", "ref: refs/heads/PTY_BRANCH_NEW\n")
             shell.write("tool.mode", "failed")
             with gates.stage("true") as prompt:
                 # The previous stage injected this generation's completed frame while
@@ -118,13 +119,17 @@ def run_flicker(suite):
                 rerender(prompt, lambda: shell.resize(99), lambda text: external(text) == changed)
                 assert_history(prompt, changed)
             prompt.complete()
-            failed = {b"PTY_BRANCH_NEW"}
+            failed = {b"PTY_BRANCH_NEW", b"[?]"}
             assert_history(prompt, changed, failed)
             suite.record("rejected_future_completion_does_not_satisfy_pending_generation")
             suite.record("failed_value_is_retained_pending_then_cleared_when_settled")
 
             shell.write("tool.mode", "TOOL_NEW")
             shell.path("work/other").mkdir()
+            shell.write("work/other/version", "FILE_NEW")
+            tier0 = {b"PTY_BRANCH_NEW", b"FILE_NEW"}
+            exported_tier0 = tier0 | {b"ENV=exported"}
+            exported = exported_tier0 | {b"TOOL_NEW", b"[?]"}
             # Model directory-aware tools updating exports in a later precmd hook.
             with gates.stage(
                 "_capsule_test_env_hook() { "
@@ -133,10 +138,9 @@ def run_flicker(suite):
                 "add-zsh-hook precmd _capsule_test_env_hook; "
                 "cd other"
             ) as prompt:
-                assert_history(prompt, set())
+                assert_history(prompt, exported_tier0, before_first=set())
             prompt.complete()
-            exported = changed | {b"ENV=exported"}
-            assert_history(prompt, set(), exported)
+            assert_history(prompt, exported_tier0, exported, before_first=set())
             suite.record("changed_cwd_discards_settled_external_display_immediately")
             suite.record("directory_hook_exports_reach_the_directory_change_generation")
 
@@ -147,50 +151,30 @@ def run_flicker(suite):
             suite.record("first_command_after_directory_hook_update_retains_settled_display")
 
             with gates.stage("add-zsh-hook -d precmd _capsule_test_env_hook; unset CAP_FLICKER") as prompt:
-                assert_history(prompt, set())
+                assert_history(prompt, tier0, before_first=set())
             prompt.complete()
-            assert_history(prompt, set(), changed)
+            assert_history(prompt, tier0, changed | {b"FILE_NEW"}, before_first=set())
             with gates.stage("export CAP_FLICKER=exported") as prompt:
-                assert_history(prompt, set())
+                assert_history(prompt, exported_tier0, before_first=set())
             prompt.complete()
-            assert_history(prompt, set(), exported)
+            assert_history(prompt, exported_tier0, exported, before_first=set())
             suite.record("changed_exported_environment_discards_settled_external_display_immediately")
 
-            config = shell.config_path.read_text().replace("name = 'tool'\nformat = '{value}'", "name = 'tool'\nformat = 'RELOADED-{value}'")
+            config = shell.config_path.read_text().replace(
+                "name = 'tool'\nformat = '{value}'", "name = 'tool'\nformat = 'RELOADED-{value}'",
+            ).replace("ENV={value}", "CURRENT-ENV={value}")
             shell.write_config(config)
-            reloaded = exported | {b"RELOADED-"}
+            preview = exported_tier0 | {b"CURRENT-"}
+            reloaded = exported | {b"CURRENT-", b"RELOADED-"}
             with gates.stage("true") as prompt:
-                # The precmd may preserve the old display until asynchronous Plan load.
-                wait_pending(prompt, lambda text: not external(text))
-                transitions = prompt.transitions()
-                cleared = next(index for index, item in enumerate(transitions) if item["event"] == b"apply" and not external(item["effective"]))
-                assert all(not external(item["effective"]) for item in transitions[cleared:]), transitions
-                # Keep the after-load boundary for all remaining pending/settled frames.
-                rerender(prompt, lambda: shell.resize(100), lambda text: not external(text))
+                assert_history(prompt, preview, before_first=exported)
+                rerender(prompt, lambda: shell.resize(100), lambda text: external(text) == preview)
+                assert_history(prompt, preview, before_first=exported)
             prompt.complete()
-            # Validate every frame/application across Plan load, not only the final prompt.
-            cleared = False
-            for text, complete in prompt.renders():
-                observed = external(text)
-                if complete:
-                    assert observed == reloaded, (complete, text)
-                else:
-                    cleared = cleared or not observed
-                    assert observed == (set() if cleared else exported), text
-            cleared = False
-            for item in prompt.transitions():
-                observed = external(item["effective"])
-                if item["event"] == b"apply":
-                    if item["complete"] == b"1":
-                        assert observed == reloaded, item
-                    else:
-                        cleared = cleared or not observed
-                        assert observed == (set() if cleared else exported), item
-                else:
-                    assert observed in (set(), exported, reloaded), item
+            assert_history(prompt, preview, reloaded, before_first=exported)
             shell.state()
             assert external(shell.rendered) == reloaded
-            suite.record("changed_valid_config_clears_display_after_plan_load_before_acquisition_finishes")
+            suite.record("changed_valid_config_shows_tier0_before_commands_complete")
 
             shell.write_config("schema_version = [invalid\n")
             with gates.stage("true") as prompt:
